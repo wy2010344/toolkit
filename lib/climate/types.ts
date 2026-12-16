@@ -65,7 +65,13 @@ export type CityId =
   | "nanchong"
   | "dazhou"
   | "kangding"
-  | "maerkang";
+  | "maerkang"
+  | "wenshan"
+  | "yanshan"
+  | "qiubei"
+  | "guangnan"
+  | "xichou"
+  | "maguan";
 
 /** 单个自然月的气温均值(单位 ℃)。 */
 export interface MonthlyTemp {

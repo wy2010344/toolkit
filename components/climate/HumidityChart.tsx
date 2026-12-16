@@ -1,15 +1,14 @@
 /**
  * 单城 12 个月相对湿度图。
- * 与上方气温带共用 W / PAD / SLOT,x 轴逐月位置完全对齐,方便上下对照「雨季高湿、干季干燥」。
- * y 轴为固定的湿度范围(外部传入),叠 40–65 % 舒适带与其他城市参考线(开关与气温带共用)。
+ * 与上方气温带共用 W / PAD / SLOT、同一份月份顺序与重排后的数据,x 轴逐格对齐,
+ * 方便上下对照「雨季高湿、干季干燥」。y 轴为固定的湿度范围(外部传入),
+ * 叠 40–65 % 舒适带与其他城市参考线(开关与气温带共用)。
  * 口径:2023–2025 近 3 年逐日 relative_humidity_2m_mean 按月平均,与 30 年气温不可混算。
  */
 "use client";
 
 import { useState, type MouseEvent } from "react";
 import { HUM_COMFORT_BAND, type MonthlyEnv } from "@/lib/climate/env";
-
-const MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
 
 // W / PAD 与 TempBandChart 保持一致,两张图的月份位置才能逐格对齐。
 const W = 760;
@@ -22,13 +21,17 @@ const TICK_STEP = 10;
 
 export function HumidityChart({
   env,
+  monthLabels,
   domain,
   reference = [],
 }: {
+  /** 已按显示顺序重排的逐月湿度,env[i] 对应 x 轴第 i 格。 */
   env: MonthlyEnv[];
+  /** x 轴第 i 格的月份数字,与上方气温带完全一致。 */
+  monthLabels: number[];
   /** 固定的 y 轴湿度范围 [最低, 最高],与多城湿度对比共用。 */
   domain: [number, number];
-  /** 其他城市的逐月湿度参考线,与气温带共用同一个开关。 */
+  /** 其他城市的逐月湿度参考线(同样已按显示顺序重排),与气温带共用同一个开关。 */
   reference?: MonthlyEnv[][];
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -63,7 +66,9 @@ export function HumidityChart({
   return (
     <div className="w-full">
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-[13px] font-medium text-ink">12 个月相对湿度</span>
+        <span className="text-[13px] font-medium text-ink">
+          {monthLabels[0] === 1 ? "12 个月相对湿度" : `从 ${monthLabels[0]} 月起的 12 个月相对湿度`}
+        </span>
         <span className="text-[10.5px] text-faint">2023–2025 共 3 年逐月均值 · 与上方气温口径不同</span>
       </div>
 
@@ -168,17 +173,17 @@ export function HumidityChart({
           />
         )}
 
-        {/* x 轴月份标签 */}
-        {MONTHS.map((lab, i) => (
+        {/* x 轴月份标签:与上方气温带同一份显示顺序 */}
+        {monthLabels.map((m, i) => (
           <text
-            key={lab}
+            key={m}
             x={xOf(i)}
             y={H - PAD.b + 18}
             textAnchor="middle"
             className="font-mono text-[10.5px]"
             fill={hover === i ? "var(--foreground)" : "var(--color-faint)"}
           >
-            {lab}
+            {m}月
           </text>
         ))}
       </svg>

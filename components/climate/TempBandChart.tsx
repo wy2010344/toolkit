@@ -1,14 +1,12 @@
 /**
  * 单座城市 12 个月气温带图。
- * x 轴固定为 1–12 月;y 轴温度范围由外部传入并保持恒定,换城市时可直接对照。
- * 每个月画一条从最低温到最高温的色带(按该月均温着色),再用折线连出月均温。
+ * x 轴的月份顺序由外部传入(可从任意月份起跨年连续排列);y 轴温度范围同样由外部传入并保持恒定,
+ * 换城市时可直接对照。每个月画一条从最低温到最高温的色带(按该月均温着色),再用折线连出月均温。
  */
 "use client";
 
 import { useState, type MouseEvent } from "react";
 import type { MonthlyTemp } from "@/lib/climate/types";
-
-const MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
 
 const W = 760;
 const H = 360;
@@ -55,13 +53,17 @@ function ramp(t: number, which: "bg" | "fg"): string {
 
 export function TempBandChart({
   months,
+  monthLabels,
   domain,
   reference = [],
 }: {
+  /** 已按显示顺序重排的逐月气温,months[i] 对应 x 轴第 i 格。 */
   months: MonthlyTemp[];
+  /** x 轴第 i 格的月份数字,与 months 同序;由全局起始月决定。 */
+  monthLabels: number[];
   /** 固定的 y 轴温度范围 [最低, 最高],切换城市时保持不变。 */
   domain: [number, number];
-  /** 其他城市的月均温参考折线。 */
+  /** 其他城市的月均温参考折线(同样已按显示顺序重排)。 */
   reference?: MonthlyTemp[][];
 }) {
   const [hover, setHover] = useState<number | null>(null);
@@ -205,7 +207,7 @@ export function TempBandChart({
           />
         )}
 
-        {/* x 轴月份标签 */}
+        {/* x 轴月份标签:来自全局起始月决定的显示顺序 */}
         {months.map((m, i) => (
           <text
             key={m.m}
@@ -215,7 +217,7 @@ export function TempBandChart({
             className="font-mono text-[10.5px]"
             fill={hover === i ? "var(--foreground)" : "var(--color-faint)"}
           >
-            {MONTHS[i]}
+            {monthLabels[i]}月
           </text>
         ))}
 

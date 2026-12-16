@@ -7,10 +7,12 @@
  *   ④ 推荐排行 —— 按偏好维度给全部城市排序,看选中城市的逐月舒适度日历。
  * 温度带与气温折线的 y 轴范围由全部城市一次性算出并固定,两视图共用;湿度另用一套固定范围,
  * 切换指标时互不挤压。气温是 30 年口径、湿度是近 3 年口径,界面各处均单独标注、不可混算。
+ * 侧栏「起始月」是全局设置:所有折线图(含列表迷你折线)共享同一条跨年连续的月份顺序,
+ * 并记在 localStorage;表格与舒适度日历仍按自然月 1–12 排列,不受影响。
  */
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { Check } from "@phosphor-icons/react/dist/ssr";
 import { CLIMATES, climateOf } from "@/lib/climate/cities";
@@ -18,6 +20,7 @@ import { ARCHIVES, ARCHIVE_FIELDS } from "@/lib/climate/archive";
 import { computeStats } from "@/lib/climate/stats";
 import { MONTHLY_ENV, ENV_PERIOD, HUM_COMFORT_BAND } from "@/lib/climate/env";
 import { MONTHLY_PM25, PM25_PERIOD } from "@/lib/climate/air";
+import { monthSequence, reorderByMonth } from "@/lib/climate/month";
 import { DEFAULT_WEIGHTS, scoreOf, type ComfortWeights, type DimKey } from "@/lib/climate/score";
 import type { CityId, MonthlyTemp } from "@/lib/climate/types";
 import { Toggle, cn } from "@/components/ui";
@@ -56,6 +59,25 @@ const HUM_DOMAIN: [number, number] = (() => {
   const hi = Math.ceil((Math.max(...vals) + 2) / 10) * 10;
   return [lo, hi];
 })();
+
+/**
+ * 折线图起始月:把 localStorage 当外部 store 读,服务端首帧固定为 1 月,
+ * 挂载后由 React 自动切到客户端值,既不闪烁也不需要在 effect 里 setState。
+ */
+const START_MONTH_KEY = "climate-start-month";
+const startMonthListeners = new Set<() => void>();
+function subscribeStartMonth(cb: () => void) {
+  startMonthListeners.add(cb);
+  return () => startMonthListeners.delete(cb);
+}
+function readStartMonth(): number {
+  const saved = Number(window.localStorage.getItem(START_MONTH_KEY));
+  return Number.isInteger(saved) && saved >= 1 && saved <= 12 ? saved : 1;
+}
+function setStartMonth(m: number) {
+  window.localStorage.setItem(START_MONTH_KEY, String(m));
+  startMonthListeners.forEach((cb) => cb());
+}
 
 type ViewMode = "band" | "compare" | "map" | "rank" | "scale";
 
@@ -160,18 +182,31 @@ export function ClimateApp() {
   const [dim, setDim] = useState<DimKey>("overall");
   /** 自定义权重:推荐、单城、舒适度日历三处共用;图册栅格是预生成的,仍按默认权重。 */
   const [weights, setWeights] = useState<ComfortWeights>(DEFAULT_WEIGHTS);
+  /** 折线图 x 轴的起始月:全局共享,所有折线图与迷你折线同步,并记住上次选择。 */
+  const startMonth = useSyncExternalStore(subscribeStartMonth, readStartMonth, () => 1);
+
+  /** 图表显示顺序的月份数字;数据与统计始终用自然月原始顺序。 */
+  const monthOrder = useMemo(() => monthSequence(startMonth), [startMonth]);
 
   const city = climateOf(selected);
   const stats = useMemo(() => computeStats(city.months), [city]);
   const score = useMemo(() => scoreOf(selected, weights), [selected, weights]);
+  const cityMonths = useMemo(() => reorderByMonth(city.months, startMonth), [city, startMonth]);
+  const cityEnv = useMemo(() => reorderByMonth(MONTHLY_ENV[city.id], startMonth), [city, startMonth]);
   const refs = useMemo(
-    () => (showRef ? CLIMATES.filter((c) => c.id !== city.id).map((c) => c.months) : []),
-    [city, showRef],
+    () =>
+      showRef
+        ? CLIMATES.filter((c) => c.id !== city.id).map((c) => reorderByMonth(c.months, startMonth))
+        : [],
+    [city, showRef, startMonth],
   );
   /** 湿度图与气温带共用同一个「其他城市参考线」开关。 */
   const envRefs = useMemo(
-    () => (showRef ? CLIMATES.filter((c) => c.id !== city.id).map((c) => MONTHLY_ENV[c.id]) : []),
-    [city, showRef],
+    () =>
+      showRef
+        ? CLIMATES.filter((c) => c.id !== city.id).map((c) => reorderByMonth(MONTHLY_ENV[c.id], startMonth))
+        : [],
+    [city, showRef, startMonth],
   );
 
   // 对比序列按 CLIMATES 顺序取,保证同一城市配色稳定;env 为近 3 年湿度序列。
@@ -180,10 +215,10 @@ export function ClimateApp() {
       CLIMATES.filter((c) => picked.includes(c.id)).map((c) => ({
         id: c.id,
         name: c.name,
-        months: c.months,
-        env: MONTHLY_ENV[c.id],
+        months: reorderByMonth(c.months, startMonth),
+        env: reorderByMonth(MONTHLY_ENV[c.id], startMonth),
       })),
-    [picked],
+    [picked, startMonth],
   );
   const colorIndexOf = (id: CityId) => series.findIndex((s) => s.id === id);
 
@@ -247,6 +282,24 @@ export function ClimateApp() {
               ]}
             />
           </div>
+          <div className="mt-2 flex items-center gap-1.5">
+            <label htmlFor="climate-start-month" className="shrink-0 text-[10.5px] text-faint">
+              起始月
+            </label>
+            <select
+              id="climate-start-month"
+              value={startMonth}
+              onChange={(e) => setStartMonth(Number(e.target.value))}
+              className="min-w-0 rounded-md border border-line bg-surface px-1.5 py-0.5 font-mono text-[11px] text-ink outline-none focus:border-line-strong"
+              title="所有折线图从该月起跨年连续排列;表格与日历仍按自然月"
+            >
+              {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                <option key={m} value={m}>
+                  {m} 月
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
         <nav className="flex-1 overflow-y-auto p-2">
           {CLIMATES.map((c) => {
@@ -282,7 +335,7 @@ export function ClimateApp() {
                   className={cn("shrink-0", view === "band" && active ? "text-acc-orange-fg" : "text-faint")}
                   style={view === "compare" && ci >= 0 ? { color: LINE_COLORS[ci % LINE_COLORS.length] } : undefined}
                 >
-                  <Spark months={c.months} domain={DOMAIN} />
+                  <Spark months={reorderByMonth(c.months, startMonth)} domain={DOMAIN} />
                 </span>
               </button>
             );
@@ -314,7 +367,7 @@ export function ClimateApp() {
               />
               <span className="text-[10.5px] text-faint">
                 {mapMode === "atlas"
-                  ? "「宜居」层是连续的面:等值线之间是色带,鼠标移到任意位置可读出该点的分数与气温;再切气温 / 降水 / 人口 / 地震看成因"
+                  ? "「宜居」层是连续的面:等值线之间是色带,鼠标移到任意位置可读出该点的分数与气温;再切气温 / 降水 / 湿度 / 人口 / 地震看成因"
                   : "可缩放拖动的在线底图,叠加行政边界与等高线"}
               </span>
             </div>
@@ -345,14 +398,16 @@ export function ClimateApp() {
 
               <section className="rounded-xl border border-line bg-surface p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-                  <span className="text-[13px] font-medium text-ink">12 个月气温变化</span>
+                  <span className="text-[13px] font-medium text-ink">
+                    {startMonth === 1 ? "12 个月气温变化" : `从 ${startMonth} 月起的 12 个月气温变化`}
+                  </span>
                   <Toggle label="显示其他城市参考线" checked={showRef} onChange={setShowRef} />
                 </div>
-                <TempBandChart months={city.months} domain={DOMAIN} reference={refs} />
+                <TempBandChart months={cityMonths} monthLabels={monthOrder} domain={DOMAIN} reference={refs} />
               </section>
 
               <section className="mt-4 rounded-xl border border-line bg-surface p-4">
-                <HumidityChart env={MONTHLY_ENV[city.id]} domain={HUM_DOMAIN} reference={envRefs} />
+                <HumidityChart env={cityEnv} monthLabels={monthOrder} domain={HUM_DOMAIN} reference={envRefs} />
               </section>
 
               <section className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -412,7 +467,7 @@ export function ClimateApp() {
               </section>
 
               <p className="mt-4 text-[10.5px] leading-relaxed text-faint">
-                数据:Open-Meteo 历史天气接口(ERA5 再分析)。气温为 1995–2024 年逐日值按自然月求平均;相对湿度、体感、降水等环境量为 2023–2025 近 3 年逐日聚合,两组口径不同不可直接混算。各地取市区代表点,海拔越高通常越凉。
+                数据:Open-Meteo 历史天气接口(ERA5 再分析)。气温为 1995–2024 年逐日值按自然月求平均;相对湿度、体感、降水等环境量为 2023–2025 近 3 年逐日聚合,两组口径不同不可直接混算。各地取市区代表点,海拔越高通常越凉。左侧「起始月」只改变折线图 x 轴的排列起点(跨年连续),下方表格与舒适度日历仍按自然月 1–12 排列。
               </p>
             </>
           ) : (
@@ -439,7 +494,12 @@ export function ClimateApp() {
               </header>
 
               <section className="rounded-xl border border-line bg-surface p-4">
-                <CompareChart series={series} domain={metric === "hum" ? HUM_DOMAIN : DOMAIN} metric={metric} />
+                <CompareChart
+                  series={series}
+                  monthLabels={monthOrder}
+                  domain={metric === "hum" ? HUM_DOMAIN : DOMAIN}
+                  metric={metric}
+                />
               </section>
 
               <p className="mt-4 text-[10.5px] leading-relaxed text-faint">

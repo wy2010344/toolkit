@@ -2,6 +2,7 @@
  * 多城气候折线对比图。
  * 每座选中的城市画一条折线,指标可在最高 / 平均 / 最低温与相对湿度之间切换;
  * 线尾标注城市名并配图例,悬停可读出同月各城数值。允许一个城市都不选。
+ * x 轴的月份顺序由外部传入(可从任意月份起跨年连续排列),折线数据已按同一顺序重排。
  * 温度与湿度各用一套固定的 y 轴范围(外部传入),切换指标时互不挤压,同屏可横向对照。
  * 注意:气温为 1995–2024 共 30 年口径,湿度为 2023–2025 近 3 年口径,图上单独标注不可混算。
  */
@@ -10,8 +11,6 @@
 import { useState, type MouseEvent } from "react";
 import { HUM_COMFORT_BAND, type MonthlyEnv } from "@/lib/climate/env";
 import type { MonthlyTemp } from "@/lib/climate/types";
-
-const MONTHS = Array.from({ length: 12 }, (_, i) => `${i + 1}月`);
 
 const W = 760;
 const H = 360;
@@ -76,9 +75,9 @@ const METRIC_FORMAT: Record<Metric, { unit: string; step: number; decimals: numb
 export interface CompareSeries {
   id: string;
   name: string;
-  /** 1995–2024 共 30 年逐月气温。 */
+  /** 1995–2024 共 30 年逐月气温,已按 x 轴显示顺序重排。 */
   months: MonthlyTemp[];
-  /** 2023–2025 近 3 年逐月环境量,湿度指标从这里取。 */
+  /** 2023–2025 近 3 年逐月环境量,湿度指标从这里取;同样已重排。 */
   env: MonthlyEnv[];
 }
 
@@ -91,10 +90,13 @@ function valueAt(s: CompareSeries, i: number, metric: Metric): number {
 
 export function CompareChart({
   series,
+  monthLabels,
   domain,
   metric,
 }: {
   series: CompareSeries[];
+  /** x 轴第 i 格的月份数字,由全局起始月决定;series 内数据已按同一顺序重排。 */
+  monthLabels: number[];
   /** 当前指标的固定 y 轴范围 [最低, 最高]:温度与单城视图共用,湿度另用一套。 */
   domain: [number, number];
   metric: Metric;
@@ -143,9 +145,13 @@ export function CompareChart({
   return (
     <div className="w-full">
       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-ink">12 个月{METRIC_LABEL[metric]}折线对比</span>
+        <span className="text-[13px] font-medium text-ink">
+          {monthLabels[0] === 1
+            ? `12 个月${METRIC_LABEL[metric]}折线对比`
+            : `从 ${monthLabels[0]} 月起的${METRIC_LABEL[metric]}折线对比`}
+        </span>
         <span className="font-mono text-[11px] text-muted">
-          {hover === null ? (series.length ? "悬停查看同月数值" : "还未选中城市") : `${hover + 1}月 · 按高到低`}
+          {hover === null ? (series.length ? "悬停查看同月数值" : "还未选中城市") : `${monthLabels[hover]}月 · 按高到低`}
         </span>
       </div>
 
@@ -258,17 +264,17 @@ export function CompareChart({
           />
         )}
 
-        {/* x 轴月份标签 */}
-        {MONTHS.map((lab, i) => (
+        {/* x 轴月份标签:与数据同一份显示顺序,起始月变化时线尾标签也跟着换到末月 */}
+        {monthLabels.map((m, i) => (
           <text
-            key={lab}
+            key={m}
             x={xOf(i)}
             y={H - PAD.b + 18}
             textAnchor="middle"
             className="font-mono text-[10.5px]"
             fill={hover === i ? "var(--foreground)" : "var(--color-faint)"}
           >
-            {lab}
+            {m}月
           </text>
         ))}
 

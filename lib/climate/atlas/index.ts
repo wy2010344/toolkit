@@ -2,7 +2,7 @@
  * 多省图册数据注册表。
  *
  * 每省一套预生成数据(边界、等高线、专题等值线、色带与资源路径)。客户端按当前省份
- * 动态 import,一次只加载一份,避免把五省的等值线全部打进首屏。
+ * 动态 import,一次只加载一份,避免把六省的等值线全部打进首屏。
  */
 
 /** 一条等值线:数值 + 若干折线(扁平坐标)。 */
@@ -65,6 +65,7 @@ export const ATLAS_PROVINCES = [
   { key: "guangxi", name: "广西" },
   { key: "guizhou", name: "贵州" },
   { key: "sichuan", name: "四川" },
+  { key: "chongqing", name: "重庆" },
 ] as const;
 
 export type AtlasProvince = (typeof ATLAS_PROVINCES)[number]["key"];
@@ -75,6 +76,7 @@ const LOADERS: Record<AtlasProvince, () => Promise<AtlasModule>> = {
   guangxi: () => import("./guangxi"),
   guizhou: () => import("./guizhou"),
   sichuan: () => import("./sichuan"),
+  chongqing: () => import("./chongqing"),
 };
 
 export function loadAtlasData(province: AtlasProvince): Promise<AtlasModule> {

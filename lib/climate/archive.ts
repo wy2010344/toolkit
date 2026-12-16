@@ -112,6 +112,14 @@ export const FACTS: Record<CityId, CityFacts> = {
   dazhou: { rent: 15, hospitals: 1, airport: true, rail: true, seismic: 0, typhoon: false, geoHazard: true },
   kangding: { rent: 16, hospitals: 1, airport: true, rail: false, seismic: 2, typhoon: false, geoHazard: true },
   maerkang: { rent: 15, hospitals: 1, airport: false, rail: false, seismic: 2, typhoon: false, geoHazard: true },
+
+  // —— 文山州(6 城,2025–2026 公开资料整理)——
+  wenshan: { rent: 12.5, hospitals: 4, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: true },
+  yanshan: { rent: 15, hospitals: 1, airport: true, rail: false, seismic: 0, typhoon: false, geoHazard: false },
+  qiubei: { rent: 14, hospitals: 0, airport: false, rail: true, seismic: 0, typhoon: false, geoHazard: true },
+  guangnan: { rent: 15, hospitals: 2, airport: false, rail: true, seismic: 0, typhoon: false, geoHazard: true },
+  xichou: { rent: 12, hospitals: 0, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: true },
+  maguan: { rent: 13, hospitals: 0, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: true },
 };
 
 /**
@@ -190,6 +198,13 @@ export const URBAN: Record<CityId, CityScale> = {
   dazhou: { pop: 60, area: 65 },
   kangding: { pop: 8, area: 6 },
   maerkang: { pop: 5, area: 4 },
+
+  wenshan: { pop: 42, area: 45 },
+  yanshan: { pop: 24, area: 26 },
+  qiubei: { pop: 20, area: 22 },
+  guangnan: { pop: 21, area: 24 },
+  xichou: { pop: 6, area: 6 },
+  maguan: { pop: 12, area: 13 },
 };
 
 export const ARCHIVES: Record<CityId, CityArchive> = {
@@ -564,5 +579,42 @@ export const ARCHIVES: Record<CityId, CityArchive> = {
     transport: "无民航机场与铁路,以公路为主,近阿坝红原机场。",
     cost: "低,房租约 10–18 元/㎡·月。",
     hazard: "海拔约 2600 m,高原反应明显;地震活跃,冬季寒冷、日照强。",
+  },
+
+  wenshan: {
+    medical: "文山州人民医院、州中医医院、州妇幼保健院均为三甲,文山市人民医院为三乙,全州医疗资源最强。",
+    transport: "文山砚山机场在砚山县(约 30 km);州府本身未通高铁,需到丘北普者黑站转车约 1.5 小时,文蒙铁路在建。",
+    cost: "低,城区房租约 12–13 元/㎡·月,生活成本低。",
+    hazard: "海拔约 1260 m 无高原反应;抗震设防 6 度,为云南低烈度区;州市西部为地质灾害高风险区,汛期注意滑坡。",
+  },
+  yanshan: {
+    medical: "县中医医院为三级(设有康养中心),县人民医院为二甲;重症多转文山州或昆明。",
+    transport: "文山砚山机场在县城北 5.5 km,通北京、广州、成都、杭州等航线;无铁路客运。",
+    cost: "低,城区房租约 14–16 元/㎡·月。",
+    hazard: "海拔约 1540 m,气候凉爽;抗震设防 6 度;八嘎河流域为地质灾害高易发区,平远坝子一带地势平缓。",
+  },
+  qiubei: {
+    medical: "县人民医院、县中医医院均为二甲,无三级医院;重症转文山州或昆明。",
+    transport: "云桂铁路普者黑站距县城约 2 km,动车到昆明南约 1 小时;无民航机场。",
+    cost: "低,城区房租约 13–15 元/㎡·月。",
+    hazard: "海拔约 1450 m,普者黑湖泊调节明显;抗震设防 6 度;县境高差大,北西部为地质灾害高风险区,汛期滑坡预警频繁。",
+  },
+  guangnan: {
+    medical: "县人民医院为三乙、县中医医院为三级,是全州拥有两家三级医院的县;重症可就近处理多数疾病。",
+    transport: "云桂铁路广南县站在莲城镇,动车通昆明、南宁、广州方向;无民航机场。",
+    cost: "低,城区房租约 14–16 元/㎡·月。",
+    hazard: "海拔约 1244 m,冬季温和;抗震设防 6 度;广南—富宁南部为地质灾害高风险区,中部坝子较平缓。",
+  },
+  xichou: {
+    medical: "县第一人民医院为二甲,无三级医院;重症转文山州。",
+    transport: "无机场与铁路,经那兴高速到文山约 80 km,以公路为主。",
+    cost: "低,城区房租约 11–13 元/㎡·月。",
+    hazard: "海拔约 1470 m,北回归线穿境;抗震设防 6 度;石漠化面积占 75%,鸡街河流域等为地质灾害高易发区,但县城一带治理成效显著。",
+  },
+  maguan: {
+    medical: "县人民医院、县中医医院均为二甲,无三级医院;重症转文山州。",
+    transport: "无机场与铁路,距文山约 50 km,以公路为主;近都龙口岸。",
+    cost: "低,城区房租约 12–14 元/㎡·月。",
+    hazard: "海拔约 720 m,是六城中最低,夏季闷热多雨、冬季温暖,无高原反应;全域无地震带,但马关—麻栗坡西部为地质灾害高风险区。",
   },
 };

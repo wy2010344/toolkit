@@ -51,11 +51,11 @@ export function Atlas({
   dim: DimKey;
   onDim: (d: DimKey) => void;
 }) {
-  /** 视图模式:五省拼合,或聚焦某省。默认拼合,方便横向比较。 */
+  /** 视图模式:六省拼合,或聚焦某省。默认拼合,方便横向比较。 */
   const [mode, setMode] = useState<"all" | AtlasProvince>("all");
   /** 已加载的单省数据;与当前模式不一致时视为加载中,避免短暂串图。 */
   const [loaded, setLoaded] = useState<{ key: AtlasProvince; mod: AtlasModule } | null>(null);
-  /** 拼合视图需要的五省数据。 */
+  /** 拼合视图需要的六省数据。 */
   const [allMods, setAllMods] = useState<AtlasModule[] | null>(null);
 
   /**
@@ -75,7 +75,7 @@ export function Atlas({
   const contRef = useRef<HTMLDivElement | null>(null);
   const probeRef = useRef<Probe | null>(null);
 
-  // 单省数据按需加载;拼合视图才把五份一起取下来。
+  // 单省数据按需加载;拼合视图才把六份一起取下来。
   useEffect(() => {
     if (mode === "all") return;
     let alive = true;
@@ -273,7 +273,7 @@ export function Atlas({
       {/* 图题与专题切换 */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-4 py-2" style={{ borderColor: C.line }}>
         <h2 className="text-[13px] font-semibold" style={{ color: C.label }}>
-          {mode === "all" ? "五省 · 等值线拼合图册" : `${atlas!.NAME} · 等值线图册`}
+          {mode === "all" ? "六省 · 等值线拼合图册" : `${atlas!.NAME} · 等值线图册`}
         </h2>
         <div className="flex items-center gap-1">
           <button
@@ -282,7 +282,7 @@ export function Atlas({
             className="rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium transition-colors"
             style={mode === "all" ? { background: C.lineStrong, color: C.paper } : { color: C.lineStrong }}
           >
-            五省拼合
+            六省拼合
           </button>
           {ATLAS_PROVINCES.map((p) => (
             <button
@@ -645,7 +645,7 @@ export function Atlas({
       <div className="border-t px-4 py-1.5 text-[10px] leading-relaxed" style={{ borderColor: C.line, color: C.lineStrong }}>
         {group === "comfort" ? (
           <>
-            {mode === "all" ? "五省拼合图共用同一套宜居模型与同一套色阶," : ""}
+            {mode === "all" ? "六省拼合图共用同一套宜居模型与同一套色阶," : ""}
             宜居度面与右侧榜单同一套模型:逐月把均温、湿度、雨日、日照、大风插值成栅格(气温按 0.65 ℃/100 m 直减率扣除地形影响),
             「&gt;30 ℃ 天数」「霜冻天数」由站点标定的单调曲线随当地气温反推,再逐像元合成 0–100 分。移动鼠标可读出任意位置的读数。
           </>

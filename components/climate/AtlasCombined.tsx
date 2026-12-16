@@ -1,10 +1,10 @@
 /**
- * 五省拼合视图。
+ * 六省拼合视图。
  *
- * 五省图册原本各自装进 900×900 的 viewBox,比例尺各不相同,没法直接并排比较。
+ * 各省图册原本各自装进 900×900 的 viewBox,比例尺各不相同,没法直接并排比较。
  * 这里把每省的局部坐标都换算回同一套阿尔伯斯投影坐标(反映真实相对大小与地理位置),
  * 再把底图、等值线、城市点按同一个仿射变换铺进一张大图。
- * 专题色阶在生成时已按五省统一,所以同一颜色在任何省都代表同一个数值。
+ * 专题色阶在生成时已按各省统一,所以同一颜色在任何省都代表同一个数值。
  */
 "use client";
 
@@ -92,7 +92,7 @@ export function AtlasCombined({
   const contRef = useRef<HTMLDivElement | null>(null);
   const probesRef = useRef<Record<string, Probe>>({});
 
-  // 五省的探针都取下来,鼠标落在哪一省就用哪一份。
+  // 各省的探针都取下来,鼠标落在哪一省就用哪一份。
   useEffect(() => {
     let alive = true;
     Promise.all(
@@ -439,7 +439,7 @@ export function AtlasCombined({
         </div>
       )}
 
-      {/* 图例(五省共用一套色阶) */}
+      {/* 图例(各省共用一套色阶) */}
       <div
         className="absolute left-3 top-3 w-[196px] rounded-md border px-2.5 py-2 shadow-sm"
         style={{ background: `${C.paper}f2`, borderColor: C.line }}
