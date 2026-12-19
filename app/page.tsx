@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GitDiff, Atom, FlowArrow, Waveform, Thermometer } from "@phosphor-icons/react/dist/ssr";
+import { GitDiff, Atom, FlowArrow, Waveform } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -13,12 +13,6 @@ const TOOLS: {
   icon: React.ReactNode;
   localOnly?: boolean;
 }[] = [
-  {
-    href: "/tools/climate",
-    name: "旅居气候对比",
-    desc: "把宜居度画成整幅云南的连续等值面,鼠标移到任意位置即可读出气温与分数;另有 31 座候选城市的单城温度带、多城折线与偏好排行。",
-    icon: <Thermometer size={22} />,
-  },
   {
     href: "/tools/llm-lab",
     name: "LLM 实验室",
