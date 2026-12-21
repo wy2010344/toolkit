@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { GitDiff, Atom, FlowArrow, Waveform } from "@phosphor-icons/react/dist/ssr";
+import { GitDiff, Atom, FlowArrow, Waveform, MapPinArea } from "@phosphor-icons/react/dist/ssr";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -30,6 +30,12 @@ const TOOLS: {
     name: "Loop Engineering 流程图",
     desc: "人机闭环工程模型:澄清循环 + 拆分执行重试循环,源码即图,改 Mermaid 文本即时重绘。",
     icon: <FlowArrow size={22} />,
+  },
+  {
+    href: "/tools/region-map",
+    name: "行政区划图册",
+    desc: "省、市、县一路下钻到乡镇边界与中心,村点位可定位;点选标出到驻地的直线距离与方位。",
+    icon: <MapPinArea size={22} />,
   },
   {
     href: "/tools/dir-diff",
