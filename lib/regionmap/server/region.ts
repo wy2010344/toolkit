@@ -215,6 +215,12 @@ async function loadDatavChildren(code: string): Promise<AreaResponse | null> {
   });
   if (!feats.length) return null;
 
+  // 全国数据里附带九段线(100000_JD):保留为装饰几何,不进入下级单位列表。
+  const jd = (json.features ?? []).find(
+    (f) => String(f?.properties?.adcode ?? "") === "100000_JD" && f.geometry,
+  );
+  const decor = jd ? simplifyPolys(geometryToPolys(jd.geometry), 0.001) : [];
+
   const raw = feats.map((f) => ({ f, polys: geometryToPolys(f.geometry) })).filter((r) => r.polys.length > 0);
   if (!raw.length) return null;
   const tol = spanTolerance(raw.map((r) => r.polys));
@@ -229,7 +235,13 @@ async function loadDatavChildren(code: string): Promise<AreaResponse | null> {
     if (!simp.length) continue;
     const levelRaw = String(p.level ?? "");
     const level: DivisionChild["level"] =
-      levelRaw === "city" ? "city" : levelRaw === "district" ? "county" : "town";
+      levelRaw === "province"
+        ? "province"
+        : levelRaw === "city"
+          ? "city"
+          : levelRaw === "district"
+            ? "county"
+            : "town";
     children.push({
       code: childCode,
       name,
@@ -241,7 +253,7 @@ async function loadDatavChildren(code: string): Promise<AreaResponse | null> {
   }
   if (!children.length) return null;
   children.sort((a, b) => a.code.localeCompare(b.code));
-  return { code, source: "datav", children, villages: [] };
+  return { code, source: "datav", children, villages: [], ...(decor.length ? { decor } : {}) };
 }
 
 /* ───────────────────────── 锐多宝:县 → 乡镇 + 村点位 ───────────────────────── */

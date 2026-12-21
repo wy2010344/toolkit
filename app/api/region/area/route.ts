@@ -11,7 +11,7 @@ export async function GET(request: Request) {
   if (!/^\d{6}$/.test(code)) {
     return NextResponse.json({ error: "行政区划码应为 6 位数字" }, { status: 400 });
   }
-  if (!getNode(code)) {
+  if (code !== "100000" && !getNode(code)) {
     return NextResponse.json({ error: "没有找到这个行政区划编码" }, { status: 404 });
   }
 

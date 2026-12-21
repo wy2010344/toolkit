@@ -29,15 +29,23 @@ import { RegionMapCanvas } from "./RegionMapCanvas";
 const PROVINCE_CARDS = provinces().map((p) => ({ node: p, children: childrenOf(p.code).length }));
 
 function levelText(level: ChildLevel): string {
-  return level === "city" ? "地市" : level === "county" ? "区县" : "乡镇";
+  return level === "province"
+    ? "省级"
+    : level === "city"
+      ? "地市"
+      : level === "county"
+        ? "区县"
+        : "乡镇";
 }
 
 function badgeCls(level: ChildLevel): string {
-  return level === "city"
-    ? "bg-acc-blue-bg text-acc-blue-fg"
-    : level === "county"
-      ? "bg-acc-green-bg text-acc-green-fg"
-      : "bg-acc-orange-bg text-acc-orange-fg";
+  return level === "province"
+    ? "bg-acc-yellow-bg text-acc-yellow-fg"
+    : level === "city"
+      ? "bg-acc-blue-bg text-acc-blue-fg"
+      : level === "county"
+        ? "bg-acc-green-bg text-acc-green-fg"
+        : "bg-acc-orange-bg text-acc-orange-fg";
 }
 
 function BrandBar() {
@@ -150,37 +158,152 @@ export function RegionMapApp() {
   return <NodeView key={code} code={code} go={go} />;
 }
 
-/* ───────────────────────── 首页:省份列表 ───────────────────────── */
+/* ───────────────────────── 首页:全国地图 + 省份列表 ───────────────────────── */
+
+/** 全国地图上的省份标注用短名(去掉“省/市/自治区/特别行政区”等后缀,避免标签拥挤)。 */
+function shortProvinceName(name: string): string {
+  return name.replace(/(壮族自治区|回族自治区|维吾尔自治区|特别行政区|自治区|省|市)$/u, "");
+}
+
+/** 顶层全国省级边界地图:点任一省份直接进入该省地市视图。 */
+function NationMapPanel({ go }: { go: Go }) {
+  const [data, setData] = useState<AreaResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    fetch("/api/region/area?code=100000", { signal: ctrl.signal })
+      .then(async (res) => {
+        const j = (await res.json().catch(() => null)) as unknown;
+        if (!res.ok) {
+          const msg =
+            j && typeof j === "object" && "error" in j && typeof j.error === "string"
+              ? j.error
+              : `加载失败(HTTP ${res.status})`;
+          throw new Error(msg);
+        }
+        return j as AreaResponse;
+      })
+      .then((j) => {
+        if (!ctrl.signal.aborted) {
+          setData(j);
+          setError(null);
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (ctrl.signal.aborted) return;
+        setError(err instanceof Error ? err.message : "加载失败");
+        setLoading(false);
+      });
+    return () => ctrl.abort();
+  }, [retry]);
+
+  if (loading) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-surface px-6 text-center">
+        <Spinner className="h-5 w-5 text-muted" />
+        <div className="text-[13px] text-muted">正在加载全国省级边界…</div>
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-surface px-6 text-center">
+        <Notice tone="error" className="max-w-md">
+          {error}
+        </Notice>
+        <button
+          type="button"
+          onClick={() => {
+            setLoading(true);
+            setError(null);
+            setRetry((n) => n + 1);
+          }}
+          className="h-8 rounded-md border border-line-strong bg-surface px-3 text-[12.5px] text-ink transition-colors hover:bg-surface-mute"
+        >
+          重试
+        </button>
+      </div>
+    );
+  }
+
+  const items = data?.children ?? [];
+  if (!items.length) {
+    return (
+      <div className="flex h-full w-full items-center justify-center bg-surface px-6 text-center text-[12px] text-faint">
+        暂时没有可绘制的全国省级边界数据。
+      </div>
+    );
+  }
+  const drillableCodes = new Set(items.filter((c) => !!getNode(c.code)).map((c) => c.code));
+  return (
+    <RegionMapCanvas
+      items={items}
+      parentCenter={null}
+      parentName="全国"
+      selectedCode={null}
+      onSelect={() => {}}
+      drillableCodes={drillableCodes}
+      onDrill={(c) => go(c)}
+      decor={data?.decor}
+      labelOf={(it) => shortProvinceName(it.name)}
+      avoidLabelOverlap
+      hint="滚轮 / 双指缩放 · 拖动平移 · 点击省份进入"
+      villages={[]}
+      selectedTown={null}
+      selectedVillageKey={null}
+      onSelectVillage={() => {}}
+      showVillages={false}
+      showLabels
+    />
+  );
+}
 
 function HomeView({ go }: { go: Go }) {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto bg-canvas">
-      <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-6xl px-4 py-5 sm:px-6">
         <BrandBar />
         <div className="mt-3 max-w-xl">
           <SearchBox onPick={(c) => go(c)} />
         </div>
-        <p className="mt-4 max-w-2xl text-[13px] leading-relaxed text-muted">
-          省 / 市 / 县的边界与中心,一路下钻到乡镇边界和村点位。比如打开
+        <p className="mt-3 max-w-3xl text-[13px] leading-relaxed text-muted">
+          在地图上点任一省份直接进入它的地市,再逐级下钻到县、乡镇;也可以用搜索直接定位到任意省 / 市 / 县。例如
           <b className="font-medium text-ink">云南省 → 红河哈尼族彝族自治州 → 建水县</b>
-          ,能看到 14 个乡镇的边界、中心与 156 个村委会/社区的位置。地图上直接点地块即可进入下一级(省 → 市 → 县),乡镇点了会标出它相对县城中心的直线距离和方位,并在左侧列出下辖村点位。
+          ,能看到 14 个乡镇的边界、中心与 156 个村委会/社区的位置,乡镇点选后标出到县城中心的直线距离与方位并列出村点位。
         </p>
-        <h2 className="mb-2 mt-6 text-[11.5px] font-medium uppercase tracking-wider text-faint">按省份浏览</h2>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-          {PROVINCE_CARDS.map(({ node: p, children }) => (
-            <button
-              key={p.code}
-              type="button"
-              onClick={() => go(p.code)}
-              className="flex items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-surface-mute/60"
-            >
-              <span className="truncate text-[13.5px] font-medium text-ink">{p.name}</span>
-              <span className="shrink-0 text-[11px] text-faint">{children} 个下级</span>
-            </button>
-          ))}
+        <div className="mt-4 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_280px]">
+          <section
+            aria-label="全国省级行政区划地图"
+            className="relative h-[58vh] min-h-[340px] max-h-[430px] overflow-hidden rounded-xl border border-line bg-surface lg:h-[620px] lg:max-h-none"
+          >
+            <NationMapPanel go={go} />
+          </section>
+          <aside className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface lg:h-[620px]">
+            <div className="flex items-center justify-between border-b border-line px-3 py-2">
+              <h2 className="text-[11.5px] font-medium uppercase tracking-wider text-faint">按省份浏览</h2>
+              <span className="text-[11px] text-faint">{PROVINCE_CARDS.length} 个省级单位</span>
+            </div>
+            <div className="grid min-h-0 flex-1 grid-cols-2 content-start gap-1 overflow-y-auto p-1.5 sm:grid-cols-3 lg:grid-cols-1">
+              {PROVINCE_CARDS.map(({ node: p, children }) => (
+                <button
+                  key={p.code}
+                  type="button"
+                  onClick={() => go(p.code)}
+                  className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-mute"
+                >
+                  <span className="truncate text-[13px] font-medium text-ink">{p.name}</span>
+                  <span className="shrink-0 text-[11px] text-faint">{children} 个下级</span>
+                </button>
+              ))}
+            </div>
+          </aside>
         </div>
-        <p className="mt-6 max-w-2xl text-[11.5px] leading-relaxed text-faint">
-          数据来源:省 / 市 / 县边界与中心来自阿里云 DataV.GeoAtlas;乡镇边界与村点位来自锐多宝(map.ruiduobao.com)的县级批量包,村级只有点位没有村界。
+        <p className="mt-5 max-w-3xl text-[11.5px] leading-relaxed text-faint">
+          数据来源:全国省级、省 / 市 / 县边界与中心来自阿里云 DataV.GeoAtlas(含九段线要素);乡镇边界与村点位来自锐多宝(map.ruiduobao.com)的县级批量包,村级只有点位没有村界。
           所有边界与点位仅供出行、跑线等日常规划参考,不作为行政区划、权属或测绘依据。
         </p>
       </div>

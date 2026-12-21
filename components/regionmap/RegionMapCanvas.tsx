@@ -23,16 +23,25 @@ const MAX_K = 12;
 
 interface Props {
   items: DivisionChild[];
-  parentCenter: LngLat;
+  /** 上级中心;为空时不画上级中心点与连线(如全国地图没有上级) */
+  parentCenter?: LngLat | null;
   parentName: string;
   selectedCode: string | null;
   onSelect: (code: string | null) => void;
   /** 可继续下钻的区域编码:点击直接进入下一级;其余区域点击为选中(如乡镇查看村点) */
   drillableCodes: ReadonlySet<string>;
   onDrill: (code: string) => void;
-  /** 地图左上角的返回上一级(回全国或上级) */
-  onBack: () => void;
-  backLabel: string;
+  /** 地图左上角的返回上一级(回全国或上级);不传则不显示 */
+  onBack?: () => void;
+  backLabel?: string;
+  /** 仅全国视图:九段线等装饰几何,不参与交互 */
+  decor?: MultiPolygon;
+  /** 地图标注显示名(默认全名;全国视图可缩写省名避免标签拥挤) */
+  labelOf?: (item: DivisionChild) => string;
+  /** 标注拥挤时自动避让:面积大的优先,依次试下 / 上 / 右 / 左四个位置,都放不下才省略 */
+  avoidLabelOverlap?: boolean;
+  /** 底部操作提示 */
+  hint?: string;
   villages: VillagePoint[];
   /** 当前选中的乡镇名:用于高亮它下辖的村点并显示村名 */
   selectedTown: string | null;
@@ -71,14 +80,18 @@ function niceScale(pxPerKm: number): { km: number; px: number; label: string } {
 
 export function RegionMapCanvas({
   items,
-  parentCenter,
+  parentCenter = null,
   parentName,
   selectedCode,
   onSelect,
   drillableCodes,
   onDrill,
   onBack,
-  backLabel,
+  backLabel = "上一级",
+  decor,
+  labelOf,
+  avoidLabelOverlap = false,
+  hint = "滚轮 / 双指缩放 · 拖动平移 · 点击区域下钻",
   villages,
   selectedTown,
   selectedVillageKey,
@@ -136,13 +149,18 @@ export function RegionMapCanvas({
 
   const selectedItem = selectedCode ? items.find((it) => it.code === selectedCode) ?? null : null;
   const selectedLine = useMemo(() => {
-    if (!selectedItem || !layout) return null;
+    if (!selectedItem || !layout || !parentCenter) return null;
     const km = distanceKm(parentCenter, selectedItem.center);
     const bearing = bearingDeg(parentCenter, selectedItem.center);
     const a = layout.project(parentCenter);
     const b = layout.project(selectedItem.center);
     return { km, bearing, a, b };
   }, [selectedItem, layout, parentCenter]);
+
+  const decorPath = useMemo(
+    () => (layout && decor && decor.length ? polysToPath(decor, layout.project) : ""),
+    [decor, layout],
+  );
 
   const townVillages = useMemo(
     () => (selectedTown ? villages.filter((v) => v.town === selectedTown) : []),
@@ -284,8 +302,38 @@ export function RegionMapCanvas({
   /* ───────────── 渲染 ───────────── */
 
   const scale = layout ? niceScale(layout.pxPerKm * view.k) : null;
-  const parentPt = layout ? layout.project(parentCenter) : null;
+  const parentPt = layout && parentCenter ? layout.project(parentCenter) : null;
   const showVillageLabels = view.k >= 1.7 || townVillages.length <= 10;
+
+  // 标注避让:屏幕坐标下测算文字框,先到先得(National / 密集视图用)
+  const labelPlacement = (() => {
+    if (!layout || !avoidLabelOverlap) return null;
+    type Place = { dx: number; dy: number; anchor: "middle" | "start" | "end" };
+    const placed: { x1: number; y1: number; x2: number; y2: number }[] = [];
+    const map = new Map<string, Place>();
+    const order = [...items].sort((a, b) => b.areaKm2 - a.areaKm2);
+    for (const it of order) {
+      const [x, y] = layout.project(it.center);
+      const sx = x * view.k + view.tx;
+      const sy = y * view.k + view.ty;
+      const text = labelOf ? labelOf(it) : it.name;
+      const w = text.length * 11.5 + 4;
+      const candidates: { place: Place; rect: [number, number, number, number] }[] = [
+        { place: { dx: 0, dy: 14, anchor: "middle" }, rect: [sx - w / 2, sy + 3, sx + w / 2, sy + 17] },
+        { place: { dx: 0, dy: -9, anchor: "middle" }, rect: [sx - w / 2, sy - 21, sx + w / 2, sy - 7] },
+        { place: { dx: 8, dy: 4, anchor: "start" }, rect: [sx + 8, sy - 7, sx + 8 + w, sy + 7] },
+        { place: { dx: -8, dy: 4, anchor: "end" }, rect: [sx - 8 - w, sy - 7, sx - 8, sy + 7] },
+      ];
+      for (const c of candidates) {
+        const [x1, y1, x2, y2] = c.rect;
+        if (placed.some((r) => x1 < r.x2 && x2 > r.x1 && y1 < r.y2 && y2 > r.y1)) continue;
+        placed.push({ x1, y1, x2, y2 });
+        map.set(it.code, c.place);
+        break;
+      }
+    }
+    return map;
+  })();
 
   // 悬停提示:跟随区域中心,在缩放/平移后换算成屏幕坐标
   const hoverItem = hover ? items.find((it) => it.code === hover) ?? null : null;
@@ -353,6 +401,11 @@ export function RegionMapCanvas({
                 </path>
               );
             })}
+
+            {/* 九段线等装饰(仅全国视图) */}
+            {decorPath && (
+              <path d={decorPath} fillRule="evenodd" className="pointer-events-none fill-ink" opacity={0.75} />
+            )}
 
             {/* 村 / 社区点位 */}
             {showVillages && villages.length > 0 && (
@@ -486,6 +539,8 @@ export function RegionMapCanvas({
               items.map((it) => {
                 const [x, y] = layout.project(it.center);
                 const sel = it.code === selectedCode;
+                const place = labelPlacement?.get(it.code);
+                if (labelPlacement && !place) return null;
                 return (
                   <g
                     key={it.code}
@@ -498,8 +553,9 @@ export function RegionMapCanvas({
                       className={sel ? "fill-acc-blue-fg stroke-surface" : "fill-ink stroke-surface"}
                     />
                     <text
-                      y={sel ? 17 : 14}
-                      textAnchor="middle"
+                      x={place?.dx ?? 0}
+                      y={place ? place.dy : sel ? 17 : 14}
+                      textAnchor={place?.anchor ?? "middle"}
                       fontSize={sel ? 12.5 : 11.5}
                       fontWeight={sel ? 700 : 500}
                       strokeWidth={3.2}
@@ -507,7 +563,7 @@ export function RegionMapCanvas({
                       style={{ paintOrder: "stroke" }}
                       className={cn("stroke-surface", sel ? "fill-acc-blue-fg" : "fill-ink")}
                     >
-                      {it.name}
+                      {labelOf ? labelOf(it) : it.name}
                     </text>
                   </g>
                 );
@@ -532,16 +588,18 @@ export function RegionMapCanvas({
       )}
 
       {/* 返回上一级(点击地图下钻后随手返回) */}
-      <button
-        type="button"
-        onClick={onBack}
-        className="absolute left-3 top-3 inline-flex h-8 max-w-[60%] items-center gap-1 rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium text-ink shadow-sm transition-colors hover:bg-surface-mute"
-        aria-label={`返回${backLabel}`}
-        title={`返回${backLabel}`}
-      >
-        <ArrowLeft size={13} className="shrink-0" />
-        <span className="truncate">{backLabel}</span>
-      </button>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="absolute left-3 top-3 inline-flex h-8 max-w-[60%] items-center gap-1 rounded-md border border-line bg-surface px-2.5 text-[12px] font-medium text-ink shadow-sm transition-colors hover:bg-surface-mute"
+          aria-label={`返回${backLabel}`}
+          title={`返回${backLabel}`}
+        >
+          <ArrowLeft size={13} className="shrink-0" />
+          <span className="truncate">{backLabel}</span>
+        </button>
+      )}
 
       {/* 缩放控件 */}
       <div className="absolute right-3 top-3 flex flex-col gap-1">
@@ -588,7 +646,7 @@ export function RegionMapCanvas({
       )}
 
       <div className="pointer-events-none absolute bottom-3 right-3 hidden rounded-md bg-surface/85 px-2 py-1 text-[10.5px] text-faint sm:block">
-        滚轮 / 双指缩放 · 拖动平移 · 点击区域下钻
+        {hint}
       </div>
     </div>
   );

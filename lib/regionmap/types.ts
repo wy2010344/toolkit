@@ -11,7 +11,8 @@ export type Polygon = Ring[];
 /** MultiPolygon:若干多边形。 */
 export type MultiPolygon = Polygon[];
 
-export type ChildLevel = "city" | "county" | "town";
+/** 下级单位层级:省(仅全国视图出现)、地市、区县、乡镇。 */
+export type ChildLevel = "province" | "city" | "county" | "town";
 
 /** 当前层级下的一个下级行政单位(含边界、中心与面积)。 */
 export interface DivisionChild {
@@ -40,6 +41,8 @@ export interface AreaResponse {
   source: "datav" | "ruiduobao";
   children: DivisionChild[];
   villages: VillagePoint[];
+  /** 仅全国视图:九段线(DataV 的 100000_JD 要素,不参与选中,只作为装饰绘制)。 */
+  decor?: MultiPolygon;
   /** 降级或数据说明。 */
   note?: string;
 }
